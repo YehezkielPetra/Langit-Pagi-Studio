@@ -17,10 +17,16 @@ function formatMorningClock(secOffset) {
   return `${h}:${m}:${s}`;
 }
 
-export default function HeroSection({ ready = true }) {
+export default function HeroSection({ ready = true, onNavigate }) {
   const reducedMotion = useReducedMotion();
   const [clock, setClock] = useState(() => formatMorningClock(0));
   const cloudRefs = useRef([]);
+
+  const handleNav = (key) => (e) => {
+    if (!onNavigate) return;
+    e.preventDefault();
+    onNavigate(key);
+  };
 
   useEffect(() => {
     let sec = 0;
@@ -89,7 +95,6 @@ export default function HeroSection({ ready = true }) {
                 left: cfg.left,
                 width: cfg.width,
                 opacity: cfg.opacity,
-                filter: "drop-shadow(0 16px 32px rgba(36, 79, 130, 0.14))",
               }}
             />
           ))}
@@ -113,18 +118,18 @@ export default function HeroSection({ ready = true }) {
           className="hidden gap-12 text-[13px] text-[#f0e4d4]/90 md:flex"
         >
           <div className="flex flex-col gap-1">
-            <a href="#city-street" className="hover:text-white">Street</a>
-            <a href="#character" className="hover:text-white">Character</a>
-            <a href="#window-studio" className="hover:text-white">Studio</a>
+            <a href="#city-street" onClick={handleNav("street")} className="hover:text-white">Street</a>
+            <a href="#character" onClick={handleNav("character")} className="hover:text-white">Character</a>
+            <a href="#window-studio" onClick={handleNav("window")} className="hover:text-white">Studio</a>
           </div>
           <div className="flex flex-col gap-1">
-            <a href="#projects" className="hover:text-white">Projects</a>
-            <a href="#window-studio" className="hover:text-white">Process</a>
-            <a href="#closing" className="hover:text-white">Journal</a>
+            <a href="#projects" onClick={handleNav("carousels")} className="hover:text-white">Projects</a>
+            <a href="#window-studio" onClick={handleNav("window")} className="hover:text-white">Process</a>
+            <a href="#closing" onClick={handleNav("closing")} className="hover:text-white">Journal</a>
           </div>
           <div className="flex flex-col gap-1">
-            <a href="#closing" className="hover:text-white">Say hello</a>
-            <a href="#closing" className="hover:text-white">Contact</a>
+            <a href="#closing" onClick={handleNav("closing")} className="hover:text-white">Say hello</a>
+            <a href="#closing" onClick={handleNav("closing")} className="hover:text-white">Contact</a>
           </div>
         </nav>
 
@@ -140,6 +145,7 @@ export default function HeroSection({ ready = true }) {
 
         <a
           href="#closing"
+          onClick={handleNav("closing")}
           className="inline-flex items-center justify-self-end gap-2.5 text-[13px] text-[#f0e4d4] transition-opacity hover:opacity-85"
         >
           <span>Start a project</span>
@@ -157,8 +163,8 @@ export default function HeroSection({ ready = true }) {
             hinge="top"
             trigger="mount"
             foldAngle={92}
-            duration={0.65}
-            stagger={0.045}
+            duration={0.5}
+            stagger={0.025}
             staggerFrom="start"
             ease="power3.out"
             hoverRefold={true}
@@ -185,8 +191,8 @@ export default function HeroSection({ ready = true }) {
               hinge="top"
               trigger="mount"
               foldAngle={92}
-              duration={0.65}
-              stagger={0.038}
+              duration={0.5}
+              stagger={0.02}
               staggerFrom="start"
               ease="power3.out"
               hoverRefold={true}

@@ -33,28 +33,29 @@ export default function ClosingSection({ curtainRef }) {
       const revealTrigger = isCurtain
         ? {
             trigger: triggerEl,
-            start: "bottom bottom+=40",
-            end: () => `+=${Math.max(180, footerEl.offsetHeight * 0.7)}`,
-            scrub: 0.4,
+            start: "bottom bottom",
+            end: () => `+=${Math.max(140, Math.round(footerEl.offsetHeight * 0.55))}`,
+            scrub: true,
             invalidateOnRefresh: true,
           }
         : {
             trigger: footerEl,
             start: "top 85%",
             end: "bottom bottom",
-            scrub: 0.4,
+            scrub: true,
             invalidateOnRefresh: true,
           };
 
-      // Portfolio-style scrubbed giant display wordmark: random-staggered rise from yPercent 120 -> 0
+      // Portfolio-style scrubbed giant display wordmark: smooth symmetrical wave rise from yPercent 120 -> 0
       gsap.fromTo(
         ".ft-char",
         { yPercent: 120, opacity: 0 },
         {
           yPercent: 0,
           opacity: 1,
+          duration: 0.35,
           ease: "power3.out",
-          stagger: { each: 0.05, from: "random" },
+          stagger: { each: 0.025, from: "center" },
           scrollTrigger: revealTrigger,
         }
       );

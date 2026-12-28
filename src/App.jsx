@@ -38,6 +38,7 @@ export default function App() {
 
   const mainRef = useRef(null);
   const stageRef = useRef(null);
+  const lenisRef = useRef(null);
   const lastSceneRef = useRef("hero");
   const wipeProgressRef = useRef(0);
   const streetProgressRef = useRef(0);
@@ -54,6 +55,7 @@ export default function App() {
       wheelMultiplier: 1.15,
       smoothWheel: true,
     });
+    lenisRef.current = lenis;
 
     const onScroll = () => ScrollTrigger.update();
     lenis.on("scroll", onScroll);
@@ -65,6 +67,7 @@ export default function App() {
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      lenisRef.current = null;
       gsap.ticker.remove(onTick);
       lenis.off("scroll", onScroll);
       lenis.destroy();
@@ -128,6 +131,25 @@ export default function App() {
     return () => ctx.revert();
   }, [reducedMotion]);
 
+  const navigateToScene = (sceneKey) => {
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targets = {
+      hero: 0,
+      street: 0.22,
+      character: 0.46,
+      window: 0.68,
+      carousels: 0.86,
+      closing: 1.0,
+    };
+    const frac = targets[sceneKey] ?? 0;
+    const y = Math.round(maxScroll * frac);
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(y, { duration: 1.1 });
+    } else {
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  };
+
   if (reducedMotion) {
     return (
       <div className="relative min-h-screen w-full bg-[#f0e4d4] text-[#1d2838]">
@@ -160,7 +182,7 @@ export default function App() {
           data-active-scene={activeScene}
           className="relative h-screen w-full overflow-hidden rounded-b-[22px] bg-[#f0e4d4] md:rounded-b-[28px]"
         >
-          {activeScene === "hero" && <HeroSection ready={loaderDone} />}
+          {activeScene === "hero" && <HeroSection ready={loaderDone} onNavigate={navigateToScene} />}
           {activeScene === "street" && <CityStreetSection progressRef={streetProgressRef} />}
           {activeScene === "character" && <CharacterSection progressRef={charProgressRef} />}
           {activeScene === "window" && <WindowSection progressRef={windowProgressRef} />}
