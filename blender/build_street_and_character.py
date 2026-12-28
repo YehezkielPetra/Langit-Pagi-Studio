@@ -28,7 +28,7 @@ APP_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 ASSETS_DIR = os.path.join(APP_DIR, "public", "assets")
 STREET_SEQ_DIR = os.path.join(APP_DIR, "public", "media", "street-seq")
 CHAR_SEQ_DIR = os.path.join(APP_DIR, "public", "media", "character-seq")
-FRAME_COUNT = 36
+FRAME_COUNT = 72
 
 
 def setup_base_scene():

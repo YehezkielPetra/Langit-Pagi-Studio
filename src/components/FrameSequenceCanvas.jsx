@@ -6,13 +6,20 @@ const sequenceCaches = new Map();
 function ensureSequencePreload(basePath, frameCount, priorityFrames) {
   if (typeof window === "undefined") return [];
   let entry = sequenceCaches.get(basePath);
-  if (entry) return entry.frames;
+  if (entry && entry.frames.length === frameCount) return entry.frames;
 
   const frames = new Array(frameCount).fill(null);
   entry = { frames };
   sequenceCaches.set(basePath, entry);
 
-  const priority = priorityFrames || [1, Math.round(frameCount * 0.35), Math.round(frameCount * 0.7), frameCount];
+  const priority =
+    priorityFrames || [
+      1,
+      Math.round(frameCount * 0.25),
+      Math.round(frameCount * 0.5),
+      Math.round(frameCount * 0.75),
+      frameCount,
+    ];
   const order = [
     ...priority,
     ...Array.from({ length: frameCount }, (_, i) => i + 1).filter((n) => !priority.includes(n)),
@@ -40,16 +47,32 @@ function getNearestLoadedFrame(frames, targetIdx) {
   return null;
 }
 
+function drawCover(ctx, img, w, h) {
+  const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const viewAspect = w / Math.max(1, h);
+  let drawW = w;
+  let drawH = h;
+  let dx = 0;
+  let dy = 0;
+  if (viewAspect > imgAspect) {
+    drawH = w / imgAspect;
+    dy = (h - drawH) * 0.5;
+  } else {
+    drawW = h * imgAspect;
+    dx = (w - drawW) * 0.5;
+  }
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+}
+
 /**
  * Reusable scroll-scrubbed Blender EEVEE frame sequence player.
- * Progressively preloads keyframes first, cover-fits any viewport aspect ratio,
- * and falls back to a static still when prefers-reduced-motion is enabled.
+ * Uses smooth sub-frame alpha crossfading + dirty-checking + capped DPR for silky 60 FPS scrubbing.
  */
 export default function FrameSequenceCanvas({
   basePath,
-  frameCount = 36,
+  frameCount = 72,
   progressRef,
-  fallbackFrame = 12,
+  fallbackFrame = 24,
   priorityFrames,
   alt = "Blender-rendered animated sequence",
   className = "block h-full w-full",
@@ -62,53 +85,62 @@ export default function FrameSequenceCanvas({
     if (reducedMotion) return;
 
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    const ctx = canvas?.getContext("2d", { alpha: false });
     if (!canvas || !ctx) return;
 
     let disposed = false;
     let rafId = 0;
-    let lastDrawnImg = null;
-    let lastW = 0;
-    let lastH = 0;
+    let lastP = -1;
+    let lastImg0 = null;
+    let lastImg1 = null;
+    let viewW = canvas.clientWidth || window.innerWidth;
+    let viewH = canvas.clientHeight || window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.15 : 1.5);
 
-    const draw = () => {
-      if (disposed) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 2);
-      const w = canvas.clientWidth || window.innerWidth;
-      const h = canvas.clientHeight || window.innerHeight;
-      const tw = Math.round(w * dpr);
-      const th = Math.round(h * dpr);
-
+    const resize = () => {
+      viewW = canvas.clientWidth || window.innerWidth;
+      viewH = canvas.clientHeight || window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.15 : 1.5);
+      const tw = Math.round(viewW * dpr);
+      const th = Math.round(viewH * dpr);
       if (canvas.width !== tw || canvas.height !== th) {
         canvas.width = tw;
         canvas.height = th;
-        lastDrawnImg = null;
+        lastP = -1;
       }
+    };
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+
+    const draw = () => {
+      if (disposed) return;
 
       const p = Math.max(0, Math.min(1, progressRef?.current ?? 0));
-      const frameIdx = Math.min(frameCount - 1, Math.round(p * (frameCount - 1)));
-      const img = getNearestLoadedFrame(frames, frameIdx);
+      const fPos = p * (frameCount - 1);
+      const idx0 = Math.floor(fPos);
+      const idx1 = Math.min(frameCount - 1, idx0 + 1);
+      const blend = fPos - idx0;
 
-      if (img && (img !== lastDrawnImg || w !== lastW || h !== lastH)) {
-        lastDrawnImg = img;
-        lastW = w;
-        lastH = h;
+      const img0 = getNearestLoadedFrame(frames, idx0);
+      const img1 = blend > 0.02 ? getNearestLoadedFrame(frames, idx1) : null;
+
+      if (
+        img0 &&
+        (Math.abs(p - lastP) > 0.00025 || img0 !== lastImg0 || img1 !== lastImg1)
+      ) {
+        lastP = p;
+        lastImg0 = img0;
+        lastImg1 = img1;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = 1;
+        drawCover(ctx, img0, viewW, viewH);
 
-        const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-        const viewAspect = w / Math.max(1, h);
-        let drawW = w;
-        let drawH = h;
-        let dx = 0;
-        let dy = 0;
-        if (viewAspect > imgAspect) {
-          drawH = w / imgAspect;
-          dy = (h - drawH) * 0.5;
-        } else {
-          drawW = h * imgAspect;
-          dx = (w - drawW) * 0.5;
+        if (img1 && img1 !== img0 && blend > 0.02) {
+          ctx.globalAlpha = blend;
+          drawCover(ctx, img1, viewW, viewH);
+          ctx.globalAlpha = 1;
         }
-        ctx.drawImage(img, dx, dy, drawW, drawH);
       }
 
       rafId = requestAnimationFrame(draw);
@@ -118,6 +150,7 @@ export default function FrameSequenceCanvas({
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
     };
   }, [basePath, frameCount, progressRef, priorityFrames, reducedMotion]);
 

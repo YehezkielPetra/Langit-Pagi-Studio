@@ -50,7 +50,8 @@ export default function App() {
     if (reducedMotion) return;
 
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 0.72,
+      wheelMultiplier: 1.15,
       smoothWheel: true,
     });
 
@@ -78,7 +79,7 @@ export default function App() {
       ScrollTrigger.create({
         trigger: stageRef.current,
         start: "top top",
-        end: "+=1150%",
+        end: "+=880%",
         pin: true,
         scrub: true,
         anticipatePin: 1,

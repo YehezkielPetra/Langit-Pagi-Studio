@@ -24,7 +24,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 BLEND_OUT = os.path.join(SCRIPT_DIR, "studio_window.blend")
 SEQ_OUT_DIR = os.path.join(APP_DIR, "public", "media", "window-seq")
-FRAME_COUNT = 36
+FRAME_COUNT = 72
 
 
 def reset_scene():

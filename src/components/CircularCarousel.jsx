@@ -51,39 +51,50 @@ const CircularCarousel = forwardRef(function CircularCarousel(
   useEffect(() => {
     let rafId = 0;
     let awake = false;
+    let cachedRadius = 420;
+    let cachedCount = Math.max(3, items.length);
 
-    const applyTransform = () => {
+    // Measure card dimensions & cylinder radius ONLY on mount/resize (zero layout thrashing per frame!)
+    const measureLayout = () => {
       const ring = ringRef.current;
       const box = containerRef.current;
       if (!ring || !box) return;
       const cardH = Math.max(116, box.clientHeight * 0.78);
       const cardW = cardH * aspectRatio;
-      const count = Math.max(3, items.length);
-      // Wide, airy cylinder spacing matching the reference gallery ring
-      const radius = Math.max(
+      cachedCount = Math.max(3, items.length);
+      cachedRadius = Math.max(
         cardW * 2.35,
-        (cardW * 2.15) / (2 * Math.tan(Math.PI / count))
+        (cardW * 2.15) / (2 * Math.tan(Math.PI / cachedCount))
       );
 
-      ring.style.transform = `translateZ(${(-radius * 0.82).toFixed(1)}px) rotateY(${stateRef.current.angle.toFixed(2)}deg)`;
-
       const children = ring.children;
-      const stepDeg = 360 / count;
-      const curAngle = stateRef.current.angle;
+      const stepDeg = 360 / cachedCount;
       for (let i = 0; i < children.length; i++) {
         const el = children[i];
         const itemDeg = i * stepDeg;
-        const rad = ((itemDeg + curAngle) * Math.PI) / 180;
-        // Front cards are crisp (opacity 1), far back-side cards recede softly into cream depth (0.38)
-        const depthT = (Math.cos(rad) + 1) * 0.5;
-        const opacity = 0.34 + depthT * 0.66;
-
         el.style.width = `${cardW.toFixed(1)}px`;
         el.style.height = `${cardH.toFixed(1)}px`;
         el.style.marginLeft = `${(-cardW * 0.5).toFixed(1)}px`;
         el.style.marginTop = `${(-cardH * 0.5).toFixed(1)}px`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.transform = `rotateY(${itemDeg}deg) translateZ(${radius.toFixed(1)}px)`;
+        el.style.transform = `rotateY(${itemDeg}deg) translateZ(${cachedRadius.toFixed(1)}px)`;
+      }
+      applyAngle();
+    };
+
+    // Per-frame update: pure GPU transform on ring + opacity on cards (zero layout reads/writes!)
+    const applyAngle = () => {
+      const ring = ringRef.current;
+      if (!ring) return;
+      const curAngle = stateRef.current.angle;
+      ring.style.transform = `translateZ(${(-cachedRadius * 0.82).toFixed(1)}px) rotateY(${curAngle.toFixed(2)}deg)`;
+
+      const children = ring.children;
+      const stepDeg = 360 / cachedCount;
+      for (let i = 0; i < children.length; i++) {
+        const itemDeg = i * stepDeg;
+        const rad = ((itemDeg + curAngle) * Math.PI) / 180;
+        const depthT = (Math.cos(rad) + 1) * 0.5;
+        children[i].style.opacity = (0.34 + depthT * 0.66).toFixed(3);
       }
     };
 
@@ -104,7 +115,7 @@ const CircularCarousel = forwardRef(function CircularCarousel(
         awake = true;
       }
 
-      applyTransform();
+      applyAngle();
       if (awake) {
         rafId = requestAnimationFrame(tick);
       }
@@ -117,15 +128,13 @@ const CircularCarousel = forwardRef(function CircularCarousel(
       }
     };
 
-    applyTransform();
-    const onResize = () => applyTransform();
-    window.addEventListener("resize", onResize);
-
+    measureLayout();
+    window.addEventListener("resize", measureLayout, { passive: true });
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", measureLayout);
     };
-  }, [aspectRatio, autoplay, draggable, focusOnClick, intro, items.length, preset, snap]);
+  }, [items.length, aspectRatio]);
 
   return (
     <div

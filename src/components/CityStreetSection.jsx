@@ -19,19 +19,23 @@ export default function CityStreetSection({ progressRef }) {
   useEffect(() => {
     if (reducedMotion) return;
     let rafId = 0;
+    let lastP = -1;
     const total = HEADLINE.length;
 
     const tick = () => {
       const p = clamp(activeProgressRef.current ?? 0, 0, 1);
-      for (let i = 0; i < total; i++) {
-        const el = charRefs.current[i];
-        if (!el) continue;
-        const start = 0.04 + (i / total) * 0.52;
-        const localT = clamp((p - start) / 0.24, 0, 1);
-        const eased = localT * (2 - localT);
-        el.style.opacity = eased.toFixed(3);
-        el.style.filter = `blur(${((1 - eased) * 14).toFixed(2)}px)`;
-        el.style.transform = `translate3d(0, ${((1 - eased) * 16).toFixed(1)}px, 0)`;
+      if (Math.abs(p - lastP) > 0.0004) {
+        lastP = p;
+        for (let i = 0; i < total; i++) {
+          const el = charRefs.current[i];
+          if (!el) continue;
+          const start = 0.04 + (i / total) * 0.52;
+          const localT = clamp((p - start) / 0.24, 0, 1);
+          const eased = localT * (2 - localT);
+          el.style.opacity = eased.toFixed(3);
+          el.style.filter = eased > 0.98 ? "none" : `blur(${((1 - eased) * 8).toFixed(1)}px)`;
+          el.style.transform = `translate3d(0, ${((1 - eased) * 14).toFixed(1)}px, 0)`;
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -49,9 +53,9 @@ export default function CityStreetSection({ progressRef }) {
       <div className="absolute inset-0">
         <FrameSequenceCanvas
           basePath="/media/street-seq"
-          frameCount={36}
-          fallbackFrame={12}
-          priorityFrames={[1, 10, 20, 30, 36]}
+          frameCount={72}
+          fallbackFrame={24}
+          priorityFrames={[1, 18, 36, 54, 72]}
           progressRef={activeProgressRef}
           alt="Blender-rendered morning tropical avenue dolly forward"
         />

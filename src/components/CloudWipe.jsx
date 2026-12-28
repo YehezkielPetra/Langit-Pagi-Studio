@@ -26,57 +26,61 @@ function smoothstep(e0, e1, x) {
 
 /**
  * Reusable scroll-scrubbed <CloudWipe /> overlay.
- * Driven by progressRef.current in [0, 1]:
- *   0.00 -> 0.50 : 8 cloud PNGs slide in from left & right edges until screen is 100% covered
- *   0.50         : Scene swaps invisibly underneath while covered
- *   0.50 -> 1.00 : Clouds drift smoothly back out to the edges
+ * 100% GPU-composited (transform + opacity only, zero layout reflow, dirty-checked).
  */
 export default function CloudWipe({ progressRef }) {
   const reducedMotion = useReducedMotion();
+  const rootRef = useRef(null);
   const veilRef = useRef(null);
   const cloudRefs = useRef([]);
 
   useEffect(() => {
     if (reducedMotion) return;
     let rafId = 0;
+    let lastP = -1;
 
     const tick = () => {
       const p = clamp(progressRef?.current ?? 0, 0, 1);
-      const enterT = smoothstep(0.0, 0.46, p);
-      const partT = smoothstep(0.54, 1.0, p);
-      const visIn = smoothstep(0.0, 0.16, p);
-      const visOut = 1.0 - smoothstep(0.84, 1.0, p);
-      const vis = visIn * visOut;
 
-      if (veilRef.current) {
-        const vIn = smoothstep(0.32, 0.46, p);
-        const vOut = 1.0 - smoothstep(0.54, 0.68, p);
-        veilRef.current.style.opacity = (vIn * vOut * 0.96).toFixed(3);
-      }
+      if (Math.abs(p - lastP) > 0.0002) {
+        lastP = p;
+        const enterT = smoothstep(0.0, 0.46, p);
+        const partT = smoothstep(0.54, 1.0, p);
+        const visIn = smoothstep(0.0, 0.16, p);
+        const visOut = 1.0 - smoothstep(0.84, 1.0, p);
+        const vis = visIn * visOut;
 
-      for (let i = 0; i < WIPE_CLOUDS.length; i++) {
-        const cfg = WIPE_CLOUDS[i];
-        const el = cloudRefs.current[i];
-        if (!el) continue;
-
-        if (vis <= 0.002) {
-          if (el.style.opacity !== "0") el.style.opacity = "0";
-          continue;
+        if (rootRef.current) {
+          rootRef.current.style.visibility = vis <= 0.002 ? "hidden" : "visible";
         }
 
-        let xVw;
-        let scale;
-        if (p <= 0.5) {
-          xVw = cfg.outX + (cfg.coverX - cfg.outX) * enterT;
-          scale = 0.88 + (cfg.scaleCover - 0.88) * enterT;
-        } else {
-          xVw = cfg.coverX + (cfg.outX - cfg.coverX) * partT;
-          scale = cfg.scaleCover + 0.34 * partT;
+        if (veilRef.current) {
+          const vIn = smoothstep(0.32, 0.46, p);
+          const vOut = 1.0 - smoothstep(0.54, 0.68, p);
+          veilRef.current.style.opacity = (vIn * vOut * 0.96).toFixed(3);
         }
 
-        el.style.opacity = vis.toFixed(3);
-        el.style.left = `${xVw.toFixed(2)}vw`;
-        el.style.transform = `translate3d(-50%, -50%, 0) scale(${scale.toFixed(3)})`;
+        if (vis > 0.002) {
+          const visStr = vis.toFixed(3);
+          for (let i = 0; i < WIPE_CLOUDS.length; i++) {
+            const cfg = WIPE_CLOUDS[i];
+            const el = cloudRefs.current[i];
+            if (!el) continue;
+
+            let xVw;
+            let scale;
+            if (p <= 0.5) {
+              xVw = cfg.outX + (cfg.coverX - cfg.outX) * enterT;
+              scale = 0.88 + (cfg.scaleCover - 0.88) * enterT;
+            } else {
+              xVw = cfg.coverX + (cfg.outX - cfg.coverX) * partT;
+              scale = cfg.scaleCover + 0.34 * partT;
+            }
+
+            el.style.opacity = visStr;
+            el.style.transform = `translate3d(calc(${xVw.toFixed(2)}vw - 50%), -50%, 0) scale(${scale.toFixed(3)})`;
+          }
+        }
       }
 
       rafId = requestAnimationFrame(tick);
@@ -90,12 +94,14 @@ export default function CloudWipe({ progressRef }) {
 
   return (
     <div
+      ref={rootRef}
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+      style={{ visibility: "hidden" }}
     >
       <div
         ref={veilRef}
-        className="absolute inset-0 opacity-0"
+        className="absolute inset-0 opacity-0 will-change-[opacity]"
         style={{
           background:
             "radial-gradient(circle at 50% 50%, rgba(250,245,238,0.98) 0%, rgba(240,228,212,0.96) 60%, rgba(214,228,242,0.93) 100%)",
@@ -107,14 +113,13 @@ export default function CloudWipe({ progressRef }) {
           ref={(el) => (cloudRefs.current[idx] = el)}
           src={cfg.src}
           alt=""
-          className="absolute h-auto select-none will-change-transform"
+          decoding="async"
+          className="absolute left-0 h-auto select-none will-change-[transform,opacity]"
           style={{
             top: cfg.top,
-            left: `${cfg.outX}vw`,
             width: cfg.width,
             opacity: 0,
-            transform: "translate3d(-50%, -50%, 0) scale(0.88)",
-            filter: "drop-shadow(0 16px 36px rgba(36, 79, 130, 0.18))",
+            transform: `translate3d(calc(${cfg.outX}vw - 50%), -50%, 0) scale(0.88)`,
           }}
         />
       ))}

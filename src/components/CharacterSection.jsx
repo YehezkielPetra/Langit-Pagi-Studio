@@ -15,9 +15,9 @@ export default function CharacterSection({ progressRef }) {
       <div className="absolute inset-0">
         <FrameSequenceCanvas
           basePath="/media/character-seq"
-          frameCount={36}
-          fallbackFrame={32}
-          priorityFrames={[1, 12, 24, 32, 36]}
+          frameCount={72}
+          fallbackFrame={64}
+          priorityFrames={[1, 18, 36, 54, 72]}
           progressRef={activeProgressRef}
           alt="Blender-rendered 180 degree orbit around Miku gazing at the morning sky"
         />
