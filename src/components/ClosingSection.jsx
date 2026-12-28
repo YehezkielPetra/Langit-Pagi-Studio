@@ -33,16 +33,16 @@ export default function ClosingSection({ curtainRef }) {
       const revealTrigger = isCurtain
         ? {
             trigger: triggerEl,
-            start: "bottom bottom",
-            end: () => `+=${Math.max(240, footerEl.offsetHeight * 0.85)}`,
-            scrub: 0.5,
+            start: "bottom bottom+=40",
+            end: () => `+=${Math.max(180, footerEl.offsetHeight * 0.7)}`,
+            scrub: 0.4,
             invalidateOnRefresh: true,
           }
         : {
             trigger: footerEl,
             start: "top 85%",
             end: "bottom bottom",
-            scrub: 0.5,
+            scrub: 0.4,
             invalidateOnRefresh: true,
           };
 

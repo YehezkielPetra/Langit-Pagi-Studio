@@ -90,23 +90,23 @@ export default function FrameSequenceCanvas({
 
     let disposed = false;
     let rafId = 0;
-    let lastP = -1;
-    let lastImg0 = null;
-    let lastImg1 = null;
+    let lastIdx = -1;
+    let lastImg = null;
     let viewW = canvas.clientWidth || window.innerWidth;
     let viewH = canvas.clientHeight || window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.15 : 1.5);
+    let dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
 
     const resize = () => {
       viewW = canvas.clientWidth || window.innerWidth;
       viewH = canvas.clientHeight || window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.15 : 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
       const tw = Math.round(viewW * dpr);
       const th = Math.round(viewH * dpr);
       if (canvas.width !== tw || canvas.height !== th) {
         canvas.width = tw;
         canvas.height = th;
-        lastP = -1;
+        lastIdx = -1;
+        lastImg = null;
       }
     };
 
@@ -117,30 +117,16 @@ export default function FrameSequenceCanvas({
       if (disposed) return;
 
       const p = Math.max(0, Math.min(1, progressRef?.current ?? 0));
-      const fPos = p * (frameCount - 1);
-      const idx0 = Math.floor(fPos);
-      const idx1 = Math.min(frameCount - 1, idx0 + 1);
-      const blend = fPos - idx0;
+      const idx = Math.min(frameCount - 1, Math.round(p * (frameCount - 1)));
+      const img = getNearestLoadedFrame(frames, idx);
 
-      const img0 = getNearestLoadedFrame(frames, idx0);
-      const img1 = blend > 0.02 ? getNearestLoadedFrame(frames, idx1) : null;
-
-      if (
-        img0 &&
-        (Math.abs(p - lastP) > 0.00025 || img0 !== lastImg0 || img1 !== lastImg1)
-      ) {
-        lastP = p;
-        lastImg0 = img0;
-        lastImg1 = img1;
+      if (img && (idx !== lastIdx || img !== lastImg)) {
+        lastIdx = idx;
+        lastImg = img;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.globalAlpha = 1;
-        drawCover(ctx, img0, viewW, viewH);
-
-        if (img1 && img1 !== img0 && blend > 0.02) {
-          ctx.globalAlpha = blend;
-          drawCover(ctx, img1, viewW, viewH);
-          ctx.globalAlpha = 1;
-        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        drawCover(ctx, img, viewW, viewH);
       }
 
       rafId = requestAnimationFrame(draw);

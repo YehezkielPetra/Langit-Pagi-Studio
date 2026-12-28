@@ -121,6 +121,8 @@ export default function App() {
           carouselProgressRef.current = normRange(p, 0.86, 1.0);
         },
       });
+      // Refresh child ScrollTriggers (e.g. sticky reveal footer) after pin-spacer is created
+      ScrollTrigger.refresh();
     }, stageRef);
 
     return () => ctx.revert();
